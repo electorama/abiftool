@@ -17,7 +17,7 @@ Current status: end-to-end supported. fetchmgr downloads the official zip and, u
 ### CVR Data Format
 
 **Source**: Hart Verity XML files in `CVRExport-8-27-2025.zip`
-*** See https://github.com/fsargent/approval-vote/raw/refs/heads/main/st-louis-cvr/data/CVRExport-8-27-2025.zip
+*** See https://raw.githubusercontent.com/fsargent/approval-vote/main/cvr/st-louis/data/CVRExport-8-27-2025.zip
 **File naming**: `{batch}_{cvr-guid}.xml` (e.g., `1_00025c89-7b62-498d-b583-fac94790fd84.xml`)
 
 ## XML Structure Analysis

@@ -4,10 +4,10 @@
   "srcfmt": "stlcvr",
   "web_urls": [
     {
-      "url": "https://github.com/fsargent/approval-vote/raw/refs/heads/main/st-louis-cvr/data/CVRExport-8-27-2025.zip",
+      "url": "https://raw.githubusercontent.com/fsargent/approval-vote/main/cvr/st-louis/data/CVRExport-8-27-2025.zip",
       "localcopy": "CVRExport-8-27-2025.zip",
       "metaurls": [
-        "https://github.com/fsargent/approval-vote/tree/main/st-louis-cvr"
+        "https://github.com/fsargent/approval-vote/tree/main/cvr/st-louis"
       ],
       "desc": "Stub ABIF for 2025 St. Louis MAYOR contest",
       "contestid": 1,
@@ -23,10 +23,10 @@
       "ext_url_01": "https://approval.vote/report/us/mo/st_louis/2025/03/mayor"
     },
     {
-      "url": "https://github.com/fsargent/approval-vote/raw/refs/heads/main/st-louis-cvr/data/CVRExport-8-27-2025.zip",
+      "url": "https://raw.githubusercontent.com/fsargent/approval-vote/main/cvr/st-louis/data/CVRExport-8-27-2025.zip",
       "localcopy": "CVRExport-8-27-2025.zip",
       "metaurls": [
-        "https://github.com/fsargent/approval-vote/tree/main/st-louis-cvr"
+        "https://github.com/fsargent/approval-vote/tree/main/cvr/st-louis"
       ],
       "desc": "Stub ABIF for 2025 St. Louis COMPTROLLER contest",
       "contestid": 2,
@@ -36,10 +36,10 @@
       "jurisdiction": "St. Louis, Missouri"
     },
     {
-      "url": "https://github.com/fsargent/approval-vote/raw/refs/heads/main/st-louis-cvr/data/CVRExport-8-27-2025.zip",
+      "url": "https://raw.githubusercontent.com/fsargent/approval-vote/main/cvr/st-louis/data/CVRExport-8-27-2025.zip",
       "localcopy": "CVRExport-8-27-2025.zip",
       "metaurls": [
-        "https://github.com/fsargent/approval-vote/tree/main/st-louis-cvr"
+        "https://github.com/fsargent/approval-vote/tree/main/cvr/st-louis"
       ],
       "desc": "Stub ABIF for 2025 St. Louis ALDERMAN - WARD 3 contest",
       "contestid": 3,
@@ -49,10 +49,10 @@
       "jurisdiction": "St. Louis, Missouri"
     },
     {
-      "url": "https://github.com/fsargent/approval-vote/raw/refs/heads/main/st-louis-cvr/data/CVRExport-8-27-2025.zip",
+      "url": "https://raw.githubusercontent.com/fsargent/approval-vote/main/cvr/st-louis/data/CVRExport-8-27-2025.zip",
       "localcopy": "CVRExport-8-27-2025.zip",
       "metaurls": [
-        "https://github.com/fsargent/approval-vote/tree/main/st-louis-cvr"
+        "https://github.com/fsargent/approval-vote/tree/main/cvr/st-louis"
       ],
       "desc": "Stub ABIF for 2025 St. Louis ALDERMAN - WARD 11 contest",
       "contestid": 4,

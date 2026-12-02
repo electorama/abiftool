@@ -90,7 +90,7 @@ testlist = [
         'localabif/stlouis/stl-2025-mayor.abif',
         'contains',
         ["metadata", "source_url"],
-        'github.com/fsargent/approval-vote/raw/refs/heads/main/st-louis-cvr/data/CVRExport-8-27-2025.zip',
+        'raw.githubusercontent.com/fsargent/approval-vote/main/cvr/st-louis/data/CVRExport-8-27-2025.zip',
         id='cvr_008_stl2025_mayor_source_url'
     ),
 ]
