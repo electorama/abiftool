@@ -43,6 +43,18 @@ Current Python modules under `abiflib/`:
   - `textoutput.py` (older text helpers; use `text_output.py`).
   - `debtally.py`, `deadfuncs_debtally.py` (Debian‑specific legacy code).
 
+## IRV ballot counts
+
+Each IRV round reports `blankqty` for ballots with no initial preferences,
+`exhaustedqty` for ballots that have run out of continuing candidates by
+that round, and `overvoteqty` for ballots set aside as overvotes in that
+round. The round's `startingqty` includes its blank ballots and excludes
+overvotes already set aside in earlier rounds.
+
+The IRV summary reports `blank_ballots`, `final_round_exhausted`,
+and `overvote_ballots` (the total across all rounds). The
+`final_round_exhausted` field previously included blanks and overvotes.
+
 ## Naming Conventions
 
 - Suffixes indicate responsibility:

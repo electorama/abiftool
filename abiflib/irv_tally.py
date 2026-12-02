@@ -113,7 +113,8 @@ def _get_valid_topcand_qty(voteline):
 
 
 @profile
-def _irv_count_internal(candlist, votelines, rounds=None, roundmeta=None, roundnum=None, canddict=None):
+def _irv_count_internal(candlist, votelines, rounds=None, roundmeta=None,
+                        roundnum=None, canddict=None, *, blankqty=0):
     """
     IRV count of given votelines
 
@@ -141,7 +142,8 @@ def _irv_count_internal(candlist, votelines, rounds=None, roundmeta=None, roundn
         roundnum = mymeta['roundnum'] = roundmeta[-1]['roundnum'] + 1
     else:
         mymeta['roundnum'] = roundnum
-    mymeta['startingqty'] = sum(vln['qty'] for vln in votelines)
+    mymeta['startingqty'] = blankqty + sum(vln['qty'] for vln in votelines)
+    mymeta['blankqty'] = blankqty
     mymeta['exhaustedqty'] = 0
     mymeta['overvoteqty'] = 0
     mymeta['ballotcount'] = 0
@@ -394,7 +396,8 @@ def _irv_count_internal(candlist, votelines, rounds=None, roundmeta=None, roundn
                                 nextvotelines,
                                 rounds=rounds,
                                 roundmeta=roundmeta,
-                                canddict=canddict)
+                                canddict=canddict,
+                                blankqty=blankqty)
         t_rec1 = time.perf_counter()
         if os.environ.get("ABIFTOOL_DEBUG"):
             print(f"[irv_tally]   recursion: {t_rec1 - t_rec0:.4f}s at depth={depth}")
@@ -426,11 +429,20 @@ def IRV_dict_from_jabmod(jabmod, include_irv_extra=False):
     retval = {}
     canddict = retval['canddict'] = jabmod['candidates']
     candlist = list(jabmod['candidates'].keys())
-    votelines = [_highest_ranks_for_irv(vln) for vln in jabmod['votelines']]
+    # Classify blanks before any candidate eliminations can empty a voteline.
+    votelines = []
+    blankqty = 0
+    for vln in jabmod['votelines']:
+        tally_vln = _highest_ranks_for_irv(vln)
+        if tally_vln['prefs']:
+            votelines.append(tally_vln)
+        else:
+            blankqty += tally_vln['qty']
 
     canddict_arg = canddict if include_irv_extra else None
     (retval['winner'], retval['rounds'], retval['roundmeta']) = \
-        _irv_count_internal(candlist, votelines, roundnum=1, canddict=canddict_arg)
+        _irv_count_internal(candlist, votelines, roundnum=1,
+                            canddict=canddict_arg, blankqty=blankqty)
 
     # Sort candidate keys in each round by descending order of topranks
     if retval['rounds']:
@@ -556,7 +568,10 @@ def IRV_result_from_abifmodel(abifmodel, *, transform_ballots: bool = False, inc
         total_ballots = irv_dict['roundmeta'][0]['startingqty']
         result['total_ballots'] = total_ballots
         result['final_round_counted'] = final_meta['countedqty']
-        result['final_round_exhausted'] = total_ballots - final_meta['countedqty']
+        result['blank_ballots'] = final_meta['blankqty']
+        result['final_round_exhausted'] = final_meta['exhaustedqty']
+        # Overvotes are removed from subsequent rounds, so sum them across rounds.
+        result['overvote_ballots'] = sum(rm['overvoteqty'] for rm in irv_dict['roundmeta'])
         result['majority_threshold'] = total_ballots // 2 + 1
         result['num_rounds'] = len(irv_dict['rounds'])
 
@@ -591,6 +606,8 @@ def get_IRV_report(IRV_dict):
         output += f"\nRound {round_num + 1}:\n"
         output += f"  Starting cands: {starting_cands_str}\n"
         output += f"  Total starting votes: {thisroundmeta['startingqty']}\n"
+        if 'blankqty' in thisroundmeta:
+            output += f"  Blank ballots: {thisroundmeta['blankqty']}\n"
         output += f"  Exhausted votes: {thisroundmeta['exhaustedqty']}\n"
         output += f"  Overvotes: {thisroundmeta['overvoteqty']}\n"
         output += f"  Total counted votes: {thisroundmeta['countedqty']}\n"

@@ -6,6 +6,26 @@ from abiflib import (
 import pathlib
 import pytest
 from abiftestfuncs import *
+from abiflib.irv_tally import IRV_result_from_abifmodel, get_IRV_report
+
+
+def test_irv_separates_blank_exhausted_and_overvoted_ballots():
+    jabmod = convert_abif_to_jabmod('4:A\n3:B\n1:C\n2:A=B\n3:\n')
+    result = IRV_result_from_abifmodel(jabmod)
+    irv = result['irv_dict']
+    first, final = irv['roundmeta']
+
+    assert irv['winner'] == ['A']
+    assert (first['startingqty'], final['startingqty']) == (13, 11)
+    assert (first['blankqty'], final['blankqty']) == (3, 3)
+    assert (first['exhaustedqty'], final['exhaustedqty']) == (0, 1)
+    assert (first['overvoteqty'], final['overvoteqty']) == (2, 0)
+    assert result['blank_ballots'] == 3
+    assert result['overvote_ballots'] == 2
+    assert result['final_round_exhausted'] == 1
+    assert result['final_round_counted'] == 7
+    assert result['total_ballots'] == 13
+    assert 'Blank ballots: 3\n  Exhausted votes: 1' in get_IRV_report(irv)
 
 
 @pytest.mark.parametrize(
