@@ -556,6 +556,18 @@ def _abif_token_quote(candtoken):
     return candtoken
 
 
+def _voteline_with_highest_ranks(voteline):
+    """Use each candidate's highest marked rank without changing the ballot."""
+    if 'ranked_marks' not in voteline:
+        return voteline
+
+    prefs = {}
+    for cand, mark in voteline['ranked_marks']:
+        if cand not in prefs or mark['rank'] < prefs[cand]['rank']:
+            prefs[cand] = mark
+    return {**voteline, 'prefs': prefs}
+
+
 def ranklist_from_jabmod_voteline(voteline):
     """Construct list of candtoks in order of ranking"""
     initval = corefunc_init(tag="f12")

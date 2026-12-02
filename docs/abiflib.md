@@ -17,6 +17,7 @@ Current Python modules under `abiflib/`:
   - `fptp_tally.py` — choose‑one (FPTP) tally.
   - `irv_tally.py` — IRV/RCV tally and summary wrappers.
   - `pairwise_tally.py` — pairwise/Copeland results and notices.
+    Pairwise counts use each candidate's highest marked rank when that candidate appears more than once on a ballot.
   - `approval_tally.py` — approval voting results and (for ranked→approval) conversion logic, notices, and reports.
   - `score_star_tally.py` — STAR/Score tallies and notices.
 

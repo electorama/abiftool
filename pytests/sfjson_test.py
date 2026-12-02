@@ -8,6 +8,7 @@ from abiflib.core import (
     convert_jabmod_to_abif,
 )
 from abiflib.irv_tally import IRV_dict_from_jabmod
+from abiflib.pairwise_tally import pairwise_count_dict
 from abiflib.sfjson_fmt import convert_sfjson_to_jabmod
 
 
@@ -43,13 +44,19 @@ def test_repeated_ranks_survive_cvr_and_abif_conversion():
 
     imported = convert_sfjson_to_jabmod(container, contestid=6)
     expected_first_round = {'Peltola': 3, 'Heikes': 0}
+    expected_pairwise = {
+        'Peltola': {'Peltola': None, 'Heikes': 3},
+        'Heikes': {'Peltola': 0, 'Heikes': None},
+    }
     assert IRV_dict_from_jabmod(imported)['rounds'][0] == expected_first_round
+    assert pairwise_count_dict(imported) == expected_pairwise
     consolidated = consolidate_jabmod_voteline_objects(imported)
     abif = convert_jabmod_to_abif(consolidated)
     expected_votelines = ['2:Peltola>Heikes>Peltola', '1:Peltola>Heikes']
     assert abif.splitlines()[-2:] == expected_votelines
     parsed = convert_abif_to_jabmod(abif)
     assert IRV_dict_from_jabmod(parsed)['rounds'][0] == expected_first_round
+    assert pairwise_count_dict(parsed) == expected_pairwise
     assert convert_jabmod_to_abif(parsed).splitlines()[-2:] == expected_votelines
 
 

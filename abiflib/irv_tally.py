@@ -16,6 +16,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 from abiflib import *
+from abiflib.core import _voteline_with_highest_ranks
 from abiflib.pairwise_tally import pairwise_count_dict
 import datetime
 import argparse
@@ -410,18 +411,6 @@ def _irv_count_internal(candlist, votelines, rounds=None, roundmeta=None,
     return retval
 
 
-def _highest_ranks_for_irv(voteline):
-    """Build the tally preferences without changing the recorded marks."""
-    if 'ranked_marks' not in voteline:
-        return voteline
-
-    prefs = {}
-    for cand, mark in voteline['ranked_marks']:
-        if cand not in prefs or mark['rank'] < prefs[cand]['rank']:
-            prefs[cand] = mark
-    return {**voteline, 'prefs': prefs}
-
-
 def IRV_dict_from_jabmod(jabmod, include_irv_extra=False):
     t0 = time.perf_counter()
     if os.environ.get("ABIFTOOL_DEBUG"):
@@ -433,7 +422,7 @@ def IRV_dict_from_jabmod(jabmod, include_irv_extra=False):
     votelines = []
     blankqty = 0
     for vln in jabmod['votelines']:
-        tally_vln = _highest_ranks_for_irv(vln)
+        tally_vln = _voteline_with_highest_ranks(vln)
         if tally_vln['prefs']:
             votelines.append(tally_vln)
         else:

@@ -16,6 +16,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 from abiflib import *
+from abiflib.core import _voteline_with_highest_ranks
 import argparse
 import pathlib
 import sys
@@ -33,7 +34,7 @@ def pairwise_count_dict(abifmodel):
     maxrank = sys.maxsize
     for line in votelines:
         thisqty = line['qty']
-        lineprefs = line['prefs']
+        lineprefs = _voteline_with_highest_ranks(line)['prefs']
         # Precompute all ranks for this ballot
         ranks = {cand: lineprefs[cand].get('rank', maxrank) if cand in lineprefs else maxrank for cand in candtoks}
         for atok in candtoks:
