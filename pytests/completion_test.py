@@ -7,6 +7,9 @@ import pytest
 
 @pytest.mark.parametrize(('current', 'words', 'expected'), [
     ('--conta', ['--conta'], ['--container']),
+    ('--fr', ['--fr'], ['--from']),
+    ('--fromf', ['--fromf'], []),
+    ('s', ['--from', 's'], ['sfjson', 'stlcvr', 'sftxt']),
     ('s', ['--fromfmt', 's'], ['sfjson', 'stlcvr', 'sftxt']),
     ('jso', ['-t', 'jso'], ['json']),
     ('jso', ['--to', '=', 'jso'], ['json']),

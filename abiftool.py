@@ -122,8 +122,9 @@ def _build_parser():
                         help='Input file(s) to convert (--help for list of options)')
     parser.add_argument('-d', '--debug', action="store_true",
                         help='Output debug information if available')
-    parser.add_argument('-f', '--fromfmt', choices=validinfmts,
+    parser.add_argument('--from', '-f', dest='fromfmt', choices=validinfmts,
                         help='Input format (overrides file extension)')
+    parser.add_argument('--fromfmt', choices=validinfmts, help=argparse.SUPPRESS)
     parser.add_argument('-t', '--to', choices=validoutfmts, default="text",
                         help='Output format (--help for list of options)')
     parser.add_argument("-m", "--modifier", action='append',
@@ -177,8 +178,8 @@ def _print_completions(parser, args):
         action = options.get(previous)
         if action is None or action.nargs == 0:
             if current.startswith('-'):
-                for option in options:
-                    if option.startswith(current):
+                for option, candidate in options.items():
+                    if option.startswith(current) and candidate.help != argparse.SUPPRESS:
                         print(option)
             else:
                 print(':files')
@@ -292,11 +293,11 @@ def main():
         sys.exit()
 
     # Determine input format based on file extension or override from
-    # the "-f/--fromfmt" option
+    # the "--from" option
     if args.fromfmt:
         input_format = args.fromfmt
     elif args.input_file and args.input_file[0] == '-':
-        parser.error("The -f parameter is required with '-'")
+        parser.error("The --from option is required with '-'")
     elif args.input_file and args.input_file[0].find('.') >= 0:
         _, file_extension = args.input_file[0].rsplit('.', 1)
         input_format = file_extension
