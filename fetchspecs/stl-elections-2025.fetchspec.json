@@ -1,0 +1,65 @@
+{
+  "download_subdir": "downloads/stlouis",
+  "abifloc_subdir": "localabif/stlouis",
+  "srcfmt": "stlcvr",
+  "web_urls": [
+    {
+      "url": "https://github.com/fsargent/approval-vote/raw/refs/heads/main/st-louis-cvr/data/CVRExport-8-27-2025.zip",
+      "localcopy": "CVRExport-8-27-2025.zip",
+      "metaurls": [
+        "https://github.com/fsargent/approval-vote/tree/main/st-louis-cvr"
+      ],
+      "desc": "Stub ABIF for 2025 St. Louis MAYOR contest",
+      "contestid": 1,
+      "abifloc": "stl-2025-mayor.abif",
+      "election_name": "2025 St. Louis Primary Election",
+      "election_date": "2025-03-04",
+      "jurisdiction": "St. Louis, Missouri",
+      "wikipedia_url": "https://en.wikipedia.org/wiki/2025_St._Louis_mayoral_election",
+      "wikidata_url": "https://www.wikidata.org/wiki/Q130426048",
+      "ballotpedia_url": "https://ballotpedia.org/Mayoral_election_in_St._Louis,_Missouri_(2025)",
+      "official_results_url": "https://www.stlouis-mo.gov/government/departments/board-election-commissioners/documents/election-results/upload/Mar25-Final-Official-Results.pdf",
+      "electowiki_url": "https://electowiki.org/wiki/2025_St._Louis_mayoral_election",
+      "ext_url_01": "https://approval.vote/report/us/mo/st_louis/2025/03/mayor"
+    },
+    {
+      "url": "https://github.com/fsargent/approval-vote/raw/refs/heads/main/st-louis-cvr/data/CVRExport-8-27-2025.zip",
+      "localcopy": "CVRExport-8-27-2025.zip",
+      "metaurls": [
+        "https://github.com/fsargent/approval-vote/tree/main/st-louis-cvr"
+      ],
+      "desc": "Stub ABIF for 2025 St. Louis COMPTROLLER contest",
+      "contestid": 2,
+      "abifloc": "stl-2025-comptroller.abif",
+      "election_name": "2025 St. Louis Primary Election",
+      "election_date": "2025-03-04",
+      "jurisdiction": "St. Louis, Missouri"
+    },
+    {
+      "url": "https://github.com/fsargent/approval-vote/raw/refs/heads/main/st-louis-cvr/data/CVRExport-8-27-2025.zip",
+      "localcopy": "CVRExport-8-27-2025.zip",
+      "metaurls": [
+        "https://github.com/fsargent/approval-vote/tree/main/st-louis-cvr"
+      ],
+      "desc": "Stub ABIF for 2025 St. Louis ALDERMAN - WARD 3 contest",
+      "contestid": 3,
+      "abifloc": "stl-2025-alderman-ward3.abif",
+      "election_name": "2025 St. Louis Primary Election",
+      "election_date": "2025-03-04",
+      "jurisdiction": "St. Louis, Missouri"
+    },
+    {
+      "url": "https://github.com/fsargent/approval-vote/raw/refs/heads/main/st-louis-cvr/data/CVRExport-8-27-2025.zip",
+      "localcopy": "CVRExport-8-27-2025.zip",
+      "metaurls": [
+        "https://github.com/fsargent/approval-vote/tree/main/st-louis-cvr"
+      ],
+      "desc": "Stub ABIF for 2025 St. Louis ALDERMAN - WARD 11 contest",
+      "contestid": 4,
+      "abifloc": "stl-2025-alderman-ward11.abif",
+      "election_name": "2025 St. Louis Primary Election",
+      "election_date": "2025-03-04",
+      "jurisdiction": "St. Louis, Missouri"
+    }
+  ]
+}
