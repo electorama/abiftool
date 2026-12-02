@@ -407,6 +407,18 @@ def _irv_count_internal(candlist, votelines, rounds=None, roundmeta=None, roundn
     return retval
 
 
+def _highest_ranks_for_irv(voteline):
+    """Build the tally preferences without changing the recorded marks."""
+    if 'ranked_marks' not in voteline:
+        return voteline
+
+    prefs = {}
+    for cand, mark in voteline['ranked_marks']:
+        if cand not in prefs or mark['rank'] < prefs[cand]['rank']:
+            prefs[cand] = mark
+    return {**voteline, 'prefs': prefs}
+
+
 def IRV_dict_from_jabmod(jabmod, include_irv_extra=False):
     t0 = time.perf_counter()
     if os.environ.get("ABIFTOOL_DEBUG"):
@@ -414,7 +426,7 @@ def IRV_dict_from_jabmod(jabmod, include_irv_extra=False):
     retval = {}
     canddict = retval['canddict'] = jabmod['candidates']
     candlist = list(jabmod['candidates'].keys())
-    votelines = jabmod['votelines']
+    votelines = [_highest_ranks_for_irv(vln) for vln in jabmod['votelines']]
 
     canddict_arg = canddict if include_irv_extra else None
     (retval['winner'], retval['rounds'], retval['roundmeta']) = \

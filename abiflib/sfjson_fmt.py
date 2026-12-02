@@ -157,13 +157,20 @@ def convert_sfjson_to_jabmod(container_path, contestid=None):
                             continue
 
                         prefs = {}
+                        ranked_marks = []
                         for marks in contest_marks:
                             for mark in marks:
                                 candtok = cand_map[mark['CandidateId']]['tok']
                                 rank = mark['Rank']
+                                ranked_marks.append((candtok, {'rank': rank}))
+                                # Keep the existing preference map for other consumers.
                                 if candtok not in prefs or rank < prefs[candtok]['rank']:
                                     prefs[candtok] = {'rank': rank}
-                        abifmodel['votelines'].append({'prefs': prefs, 'qty': 1})
+                        voteline = {'prefs': prefs, 'qty': 1}
+                        if len(ranked_marks) > len(prefs):
+                            ranked_marks.sort(key=lambda item: item[1]['rank'])
+                            voteline['ranked_marks'] = ranked_marks
+                        abifmodel['votelines'].append(voteline)
                         abifmodel['metadata']['ballotcount'] += 1
                         if not prefs:
                             abifmodel['metadata']['emptyballotcount'] += 1

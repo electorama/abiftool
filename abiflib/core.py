@@ -434,6 +434,7 @@ def _parse_prefstr_to_dict(prefstr, qty=0,
     rank_or_rate, delimeters = _determine_rank_or_rate(prefstr)
     candpreflist = _extract_candprefs_from_prefstr(prefstr)
     candkeys = []
+    ranked_marks = []
     n = len(candpreflist)
     for i in range(n):
         cand, candrating = candpreflist[i]
@@ -450,6 +451,8 @@ def _parse_prefstr_to_dict(prefstr, qty=0,
                 prefs_cand["nextdelim"] = delimeters[i]
         if i < n - 1:
             prefs_cand["nextdelim"] = delimeters[i]
+        if rank_or_rate == "rank":
+            ranked_marks.append((cand, prefs_cand))
         prefs[cand] = prefs_cand
 
     prefs = _add_ranks_to_prefjab_by_rating(inprefjab=prefs)
@@ -461,9 +464,8 @@ def _parse_prefstr_to_dict(prefstr, qty=0,
     else:
         prefs = {}
     prefstrdict = {"prefs": prefs, "cands": candkeys}
-    return prefstrdict
-
-    prefstrdict = {"prefs": prefs, "cands": candkeys}
+    if len(ranked_marks) > len(prefs):
+        prefstrdict["ranked_marks"] = ranked_marks
     return prefstrdict
 
 
@@ -491,6 +493,8 @@ def _process_abif_prefline(qty, prefstr,
                                          abifmodel=abifmodel,
                                          linecomment=linecomment)
     linepair = {'qty': int(qty), 'prefs': prefstrdict['prefs'], 'prefstr': prefstr.rstrip()}
+    if 'ranked_marks' in prefstrdict:
+        linepair['ranked_marks'] = prefstrdict['ranked_marks']
     if linecomment is not None:
         linepair['comment'] = linecomment
     if voterid is not None:
@@ -655,6 +659,11 @@ def _get_votelinestr_from_jabvoteline(jabvoteline):
     initval = corefunc_init(tag="f15")
     local_abif_str = ""
 
+    if 'ranked_marks' in jabvoteline:
+        marks = sorted(jabvoteline['ranked_marks'], key=lambda item: item[1]['rank'])
+        prefstr = _prefstr_from_ranked_line(marks)
+        return f"{jabvoteline['qty']}:{prefstr}\n"
+
     try:
         prefitems = sorted(jabvoteline['prefs'].items(),
                            key=lambda item: (-int(item[1].get('rating')),
@@ -747,10 +756,13 @@ def consolidate_jabmod_voteline_objects(jabmod):
     prefs_to_voteline = {}
 
     for voteline in jabmod["votelines"]:
-        prefs = json.dumps(voteline["prefs"], sort_keys=True)
-        if prefs not in prefs_to_voteline:
-            prefs_to_voteline[prefs] = {"prefs": voteline["prefs"], "qty": 0}
-        prefs_to_voteline[prefs]["qty"] += voteline["qty"]
+        marks = voteline.get("ranked_marks")
+        key = json.dumps(marks if marks is not None else voteline["prefs"], sort_keys=True)
+        if key not in prefs_to_voteline:
+            prefs_to_voteline[key] = {"prefs": voteline["prefs"], "qty": 0}
+            if marks is not None:
+                prefs_to_voteline[key]["ranked_marks"] = marks
+        prefs_to_voteline[key]["qty"] += voteline["qty"]
 
     retval_votelines.extend(prefs_to_voteline.values())
     retval_votelines.sort(key=lambda x: x['qty'], reverse=True)
