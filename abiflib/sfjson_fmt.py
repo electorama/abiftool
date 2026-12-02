@@ -160,7 +160,9 @@ def convert_sfjson_to_jabmod(container_path, contestid=None):
                         for marks in contest_marks:
                             for mark in marks:
                                 candtok = cand_map[mark['CandidateId']]['tok']
-                                prefs[candtok] = {'rank': mark['Rank']}
+                                rank = mark['Rank']
+                                if candtok not in prefs or rank < prefs[candtok]['rank']:
+                                    prefs[candtok] = {'rank': rank}
                         abifmodel['votelines'].append({'prefs': prefs, 'qty': 1})
                         abifmodel['metadata']['ballotcount'] += 1
                         if not prefs:
