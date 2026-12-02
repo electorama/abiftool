@@ -21,6 +21,12 @@ pip install -r requirements.txt
 
 4. Run an example command (see below)
 
+From the checkout, source this script to enable Bash completion for `abiftool.py`.
+
+```bash
+source env_setup/bash_autocomplete_for_abiftool.sh
+```
+
 ## Examples
 ### Burlington 2009
 The following command runs with test data checked into this repository:

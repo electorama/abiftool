@@ -15,33 +15,11 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-import os
-import sys
-
-try:
-    from abiflib import *
-    from abiflib.sfjson_fmt import (
-        convert_sfjson_to_jabmod,
-        list_contests as list_sfjson_contests,
-        get_contest_list as get_sfjson_contests,
-    )
-    from abiflib.stlcvr_fmt import (
-        convert_stlcvr_to_jabmod,
-        list_contests as list_stlcvr_contests,
-        get_contest_list as get_stlcvr_contests,
-    )
-except ModuleNotFoundError as e:
-    print(f"ModuleNotFoundError: {e.name}\n")
-    os.chdir(os.path.dirname(os.path.abspath(__file__)))
-    print("Please install the following modules listed in abiftool/requirements.txt:\n")
-    with open("requirements.txt", "r") as req_file:
-        print(req_file.read())
-    print("You may also run 'pip install -r requirements.txt' to install all modules.")
-    sys.exit()
-
 import argparse
 from datetime import datetime, timezone
 import json
+import os
+import sys
 
 
 INPUT_FORMATS = [
@@ -123,23 +101,22 @@ def get_keys_from_dict_list(dictlist):
     return retval
 
 
-def main():
-    """Convert between .abif-adjacent formats."""
+def _build_parser():
     parser = argparse.ArgumentParser(
         description='Convert between .abif and JSON formats',
         epilog=gen_epilog(),
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
 
-    parser.add_argument('--profile-output', help='Write cProfile output to this file')
-    parser.add_argument('--analyze-zip', help='Analyze a NYC CVR ZIP (nycdems) and write a header report')
-    parser.add_argument('--report-out', help='Path to write analysis report', default='docs/nyc-2025-cvr-columns.txt')
+    parser.add_argument('--profile-output', metavar='PATH', help='Write cProfile output to this file')
+    parser.add_argument('--analyze-zip', metavar='PATH', help='Analyze a NYC CVR ZIP (nycdems) and write a header report')
+    parser.add_argument('--report-out', metavar='PATH', help='Path to write analysis report', default='docs/nyc-2025-cvr-columns.txt')
     parser.add_argument('--debug-headers', action='store_true', help='Enable verbose NYC header diagnostics')
 
     validinfmts = get_keys_from_dict_list(INPUT_FORMATS)
     validoutfmts = get_keys_from_dict_list(OUTPUT_FORMATS)
     validmod = get_keys_from_dict_list(MODIFIERS)
-    parser.add_argument('--container',
+    parser.add_argument('--container', metavar='PATH',
                         help='Container file (e.g., zip, tar.gz)')
     parser.add_argument('input_file', nargs='*',
                         help='Input file(s) to convert (--help for list of options)')
@@ -165,8 +142,93 @@ def main():
                         help='List contests in a container and exit')
     parser.add_argument('--list-contests-json', action='store_true',
                         help='List contests as JSON and exit')
+    return parser
+
+
+def _print_completions(parser, args):
+    """Write one candidate per line, or :files to request Bash filename completion."""
+    if len(args) < 3:
+        return
+    cursor_text, current, *words = args
+    try:
+        cursor = int(cursor_text)
+    except ValueError:
+        return
+    if not 1 <= cursor <= len(words):
+        return
+
+    previous_words = words[1:cursor]
+    if '--' in previous_words:
+        print(':files')
+        return
+
+    # argparse has no public iterator over registered options and their actions.
+    options = parser._option_string_actions
+    option, equals, value = current.partition('=')
+    if equals and option.startswith('--'):
+        action = options.get(option)
+        if action is None or action.nargs == 0:
+            return
+        prefix = option + equals
+    else:
+        previous = previous_words[-1] if previous_words else ''
+        if previous == '=' and len(previous_words) >= 2:
+            previous = previous_words[-2]
+        action = options.get(previous)
+        if action is None or action.nargs == 0:
+            if current.startswith('-'):
+                for option in options:
+                    if option.startswith(current):
+                        print(option)
+            else:
+                print(':files')
+            return
+        prefix, value = '', current
+
+    if action.choices is not None:
+        for choice in action.choices:
+            if str(choice).startswith(value):
+                print(prefix + str(choice))
+    elif action.metavar == 'PATH':
+        print(':files')
+
+
+# Tab completion needs only the argument definitions.
+if __name__ == "__main__" and sys.argv[1:2] == ['--complete']:
+    _print_completions(_build_parser(), sys.argv[2:])
+    sys.exit(0)
+
+try:
+    from abiflib import *
+    from abiflib.sfjson_fmt import (
+        convert_sfjson_to_jabmod,
+        list_contests as list_sfjson_contests,
+        get_contest_list as get_sfjson_contests,
+    )
+    from abiflib.stlcvr_fmt import (
+        convert_stlcvr_to_jabmod,
+        list_contests as list_stlcvr_contests,
+        get_contest_list as get_stlcvr_contests,
+    )
+except ModuleNotFoundError as e:
+    print(f"ModuleNotFoundError: {e.name}\n")
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+    print("Please install the following modules listed in abiftool/requirements.txt:\n")
+    with open("requirements.txt", "r") as req_file:
+        print(req_file.read())
+    print("You may also run 'pip install -r requirements.txt' to install all modules.")
+    sys.exit()
+
+
+def main():
+    """Convert between .abif-adjacent formats."""
+    parser = _build_parser()
+    if sys.argv[1:2] == ['--complete']:
+        return _print_completions(parser, sys.argv[2:])
 
     args = parser.parse_args()
+    validinfmts = get_keys_from_dict_list(INPUT_FORMATS)
+    validoutfmts = get_keys_from_dict_list(OUTPUT_FORMATS)
     if args.debug_headers:
         try:
             import abiflib.nycdem_fmt as nyc_fmt
