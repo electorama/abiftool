@@ -2,7 +2,7 @@
 
 ## Data Source: 2025_Primary_CVR_2025-07-17.zip
 
-**Source**: NYC Board of Elections cast vote record for June 24, 2025 Democratic Primary  
+**Source**: NYC Board of Elections cast vote record for June 24, 2025 primary (Democratic and Republican)  
 **Format**: ZIP containing multiple Excel (.xlsx) files with ranked-choice voting data  
 **Size**: ~140MB compressed, ~500MB uncompressed
 
@@ -26,14 +26,23 @@ Each Excel file contains:
 
 ### Key Contests
 
-- **Citywide**: Mayor, Public Advocate, Comptroller
-- **Borough-level**: Borough Presidents (5 boroughs)  
-- **District-level**: Council Members (51 districts)
+Ranked-choice contests present in the 2025-07-17 CVR (38 in all):
+
+- **DEM citywide**: Mayor, Public Advocate, Comptroller
+- **DEM Borough President**: New York (Manhattan), Bronx, Kings (Brooklyn).
+  Queens and Staten Island had no primary.
+- **DEM Council Member**: 28 districts (see `DEM_COUNCIL_DISTRICTS_2025` in
+  `util/generate_nyc_fetchspec.py`)
+- **REP**: Comptroller; Council Member districts 47, 48 and 51
+
+Headers read `<PARTY> <Office> Choice N of M <Jurisdiction> (<id>)`, for
+example `REP Council Member Choice 1 of 5 47th Council District (027247)`.
+Borough President jurisdictions are county names.
 
 ### Processing Flow (fetchmgr.py/abiflib)
 
 1. **ZIP extraction**: Extract Excel files in memory
-2. **Contest detection**: Match column patterns like `DEM {contest} Choice N of M`
+2. **Contest detection**: Match party, office and jurisdiction in the ranking headers
 3. **Candidate mapping**: Join with CandidacyID_To_Name.xlsx for readable names
 4. **District filtering**: Filter rows by Council District, Election District, etc.
 5. **Ballot parsing**: Convert ranking columns to ABIF preference ordering

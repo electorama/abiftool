@@ -13,6 +13,12 @@ LOCALCOPY = "2025_Primary_CVR_2025-07-17.zip"
 METAURL = "https://vote.nyc/page/election-results-summary"
 DOWNLOAD_SUBDIR = "downloads/newyork"
 ABIFLOC_SUBDIR = "localabif/newyork"
+# Council districts with a 2025 primary in the CVR, by party
+DEM_COUNCIL_DISTRICTS_2025 = [
+    1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14, 16, 17, 19, 21, 25, 28, 30,
+    33, 35, 36, 38, 39, 41, 46, 47, 49,
+]
+REP_COUNCIL_DISTRICTS_2025 = [47, 48, 51]
 
 
 def slugify(s: str) -> str:
@@ -45,16 +51,9 @@ def council_items_for_party(party: str, districts: List[int]) -> List[dict]:
     return items
 
 
-def borough_president_items_for_party(party: str) -> List[dict]:
+def borough_president_items_for_party(party: str, boroughs: List[str]) -> List[dict]:
     items = []
     # NYC standard phrasing is "<Borough> Borough President"
-    boroughs = [
-        "Manhattan",
-        "Bronx",
-        "Brooklyn",
-        "Queens",
-        "Staten Island",
-    ]
     for b in boroughs:
         contest = f"{party} {b} Borough President"
         abif_suffix = slugify(f"{party} {b} borough president")
@@ -119,16 +118,13 @@ def build_web_urls() -> List[dict]:
     # DEM citywide offices (RCV): Mayor, Public Advocate, Comptroller
     items += citywide_items_for_party("DEM", ["Mayor", "Public Advocate", "Comptroller"])
 
-    # DEM borough presidents (5 separate contests)
-    items += borough_president_items_for_party("DEM")
-
-    # DEM council districts (51 separate contests)
-    items += council_items_for_party("DEM", list(range(1, 52)))
-
-    # GOP: include known RCV-eligible primaries commonly present
-    # Comptroller is included in the existing spec; add council districts too
-    items += citywide_items_for_party("REP", ["Comptroller"])  # add more if needed
-    items += council_items_for_party("REP", list(range(1, 52)))
+    # Only contests present in the 2025-07-17 CVR. Requesting a primary
+    # that was not held yields an empty or wrong file.
+    items += borough_president_items_for_party(
+        "DEM", ["Manhattan", "Bronx", "Brooklyn"])
+    items += council_items_for_party("DEM", DEM_COUNCIL_DISTRICTS_2025)
+    items += citywide_items_for_party("REP", ["Comptroller"])
+    items += council_items_for_party("REP", REP_COUNCIL_DISTRICTS_2025)
 
     return items
 

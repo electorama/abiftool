@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-'''abiflib/nycdem_fmt.py - New York City Democratic primary CVR format support'''
+'''abiflib/nycdem_fmt.py - New York City primary CVR format support'''
 
 # Copyright (c) 2025 Rob Lanphier
 # This program is free software: you can redistribute it and/or modify
@@ -46,8 +46,81 @@ def _log(message: str, *, debug: bool = False) -> None:
     print(message)
 
 
+_PARTY_NAMES = {
+    "DEM": "Democratic",
+    "REP": "Republican",
+    "CON": "Conservative",
+    "WOR": "Working Families",
+}
+
+# Borough President headers name the county, not the borough
+_BOROUGH_COUNTIES = {
+    "manhattan": "new york",
+    "brooklyn": "kings",
+    "staten island": "richmond",
+    "bronx": "bronx",
+    "queens": "queens",
+}
+
+# e.g. "DEM Council Member Choice 1 of 3 10th Council District (027101)"
+_RANK_HEADER_RE = re.compile(
+    r"^(?P<party>[A-Z]{3}) (?P<office>.+?) Choice (?P<choice>\d+) of \d+ "
+    r"(?P<juris>.+?) \(\d+\)$")
+
+
+def _primary_label(contest_string):
+    """Return e.g. 'NYC 2025 Republican Primary' from 'REP Comptroller'."""
+    party = str(contest_string or "").split(" ", 1)[0].upper()
+    name = _PARTY_NAMES.get(party)
+    return f"NYC 2025 {name} Primary" if name else "NYC 2025 Primary"
+
+
+def _parse_contest_string(contest_string):
+    """Parse 'DEM Council Member District 08' or 'DEM Bronx Borough President'.
+
+    Returns (party, office, jurisdiction-test) or None when the string
+    does not start with a party code.  The jurisdiction test is a
+    callable taking the header's jurisdiction text, or None for any.
+    """
+    m = re.match(r"^([A-Z]{3})\s+(.+)$", str(contest_string or "").strip())
+    if not m:
+        return None
+    party, rest = m.group(1), m.group(2).strip()
+    dm = re.match(r"^council\s*member\s+district\s*(\d+)$", rest,
+                  flags=re.IGNORECASE)
+    if dm:
+        num = int(dm.group(1))
+
+        def council_test(juris):
+            jm = re.match(r"^(\d+)(?:st|nd|rd|th)\s+council\s+district$",
+                          juris, flags=re.IGNORECASE)
+            return bool(jm) and int(jm.group(1)) == num
+        return party, "council member", council_test
+    bm = re.match(r"^(.+?)\s+borough\s+president$", rest, flags=re.IGNORECASE)
+    if bm:
+        borough = bm.group(1).strip().lower()
+        county = _BOROUGH_COUNTIES.get(borough, borough)
+        return party, "borough president", lambda j: j.lower() == county
+    return party, rest.lower(), None
+
+
 def _match_contest_rank_columns(columns, contest_string):
-    """Return ranking columns for the desired contest using shared heuristics."""
+    """Return ranking columns for the desired contest.
+
+    NYC headers carry party, office and jurisdiction, so a contest string
+    that starts with a party code is matched on all three.  Other
+    contest strings, or headers in another shape, fall back to substring
+    heuristics.
+    """
+
+    spec = _parse_contest_string(contest_string)
+    parsed = [(col, _RANK_HEADER_RE.match(str(col))) for col in columns]
+    if spec and any(m for _, m in parsed):
+        party, office, juris_test = spec
+        return [col for col, m in parsed
+                if m and m.group("party") == party
+                and m.group("office").lower() == office
+                and (juris_test is None or juris_test(m.group("juris")))]
 
     contest_str = str(contest_string or "")
     contest_lower = contest_str.lower()
@@ -228,11 +301,11 @@ def _process_zip_file(zip_path, contestid=None, contest_string="Mayor", district
 
     # Create ABIF model
     abifmodel = get_emptyish_abifmodel()
-    title = f"NYC 2025 Democratic Primary - {contest_string}"
+    title = f"{_primary_label(contest_string)} - {contest_string}"
     if district is not None:
         title += f" (District {district:02d})"
     abifmodel['metadata']['title'] = title
-    abifmodel['metadata']['description'] = f"Ranked-choice voting data for NYC 2025 Democratic Primary {contest_string}"
+    abifmodel['metadata']['description'] = f"Ranked-choice voting data for {_primary_label(contest_string)} {contest_string}"
     if contestid:
         abifmodel['metadata']['contestid'] = contestid
 
@@ -390,11 +463,11 @@ def _process_excel_file(excel_path, contestid=None, contest_string="Mayor", dist
 
     # Create ABIF model
     abifmodel = get_emptyish_abifmodel()
-    title = f"NYC 2025 Democratic Primary - {contest_string}"
+    title = f"{_primary_label(contest_string)} - {contest_string}"
     if district is not None:
         title += f" (District {district:02d})"
     abifmodel['metadata']['title'] = title
-    abifmodel['metadata']['description'] = f"Ranked-choice voting data for NYC 2025 Democratic Primary {contest_string}"
+    abifmodel['metadata']['description'] = f"Ranked-choice voting data for {_primary_label(contest_string)} {contest_string}"
     if contestid:
         abifmodel['metadata']['contestid'] = contestid
 
@@ -774,7 +847,7 @@ def fanout_zip_to_abif_files(zip_path, outdir, contest_string="Mayor", district=
                             if not patterns and valid == 0 and empty == 0:
                                 continue
                             abifmodel = get_emptyish_abifmodel()
-                            t = f"NYC 2025 Democratic Primary - {contest_string}"
+                            t = f"{_primary_label(contest_string)} - {contest_string}"
                             if district is not None:
                                 t += f" (District {district:02d})"
                             t += f" [AD={adval}, ED={edval}]"
@@ -821,7 +894,7 @@ def fanout_zip_to_abif_files(zip_path, outdir, contest_string="Mayor", district=
                             if not patterns and valid == 0 and empty == 0:
                                 continue
                             abifmodel = get_emptyish_abifmodel()
-                            t = f"NYC 2025 Democratic Primary - {contest_string}"
+                            t = f"{_primary_label(contest_string)} - {contest_string}"
                             if district is not None:
                                 t += f" (District {district:02d})"
                             t += f" [{pcol}={val}]"
@@ -852,7 +925,7 @@ def fanout_zip_to_abif_files(zip_path, outdir, contest_string="Mayor", district=
             if not patterns and valid == 0 and empty == 0:
                 continue
             abifmodel = get_emptyish_abifmodel()
-            t = f"NYC 2025 Democratic Primary - {contest_string}"
+            t = f"{_primary_label(contest_string)} - {contest_string}"
             if district is not None:
                 t += f" (District {district:02d})"
             t += f" [{base}]"
