@@ -16,9 +16,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import pandas as pd
+import numpy as np
 import os
+import pickle
 import zipfile
 import io
+from concurrent.futures import ProcessPoolExecutor
 from abiflib.core import get_emptyish_abifmodel
 import re
 import abiflib
@@ -295,6 +298,257 @@ def convert_nycdem_to_jabmod(srcfile, contestid=None, fetchspec=None, contest_st
         return _process_excel_file(srcfile, contestid, contest_string=contest_string, district=district)
 
 
+_SKIP_VALUES = ('', 'undervote', 'overvote', 'nan')
+_NON_CANDIDATE_VALUES = _SKIP_VALUES + ('no selection', 'blank', 'skipped')
+_CACHE_VERSION = 1
+_LOADED_ZIPS = {}
+
+
+def _load_candidacy_map(zf, excel_files):
+    """Return {candidate ID: name} from the zip's candidacy spreadsheet."""
+    candidate_id_to_name = {}
+    candidacy_files = [f for f in excel_files if 'candidacy' in f.lower() or 'CandidacyID_To_Name' in f]
+    if not candidacy_files:
+        return candidate_id_to_name
+    candidacy_file = candidacy_files[0]
+    _log(f"[nycdem_fmt] Loading candidacy mapping from: {candidacy_file}")
+    try:
+        with zf.open(candidacy_file) as f:
+            candidacy_df = pd.read_excel(io.BytesIO(f.read()), engine="openpyxl")
+
+        _log(f"[nycdem_fmt] Candidacy file columns: {list(candidacy_df.columns)}", debug=True)
+
+        # Look for ID and name columns
+        id_col = None
+        name_col = None
+        for col in candidacy_df.columns:
+            col_lower = str(col).lower()
+            if ('id' in col_lower or 'candidacy' in col_lower) and id_col is None:
+                id_col = col
+            if ('name' in col_lower or 'candidate' in col_lower) and name_col is None:
+                name_col = col
+
+        if id_col and name_col:
+            _log(f"[nycdem_fmt] Using ID column '{id_col}' and name column '{name_col}'")
+            for _, row in candidacy_df.iterrows():
+                try:
+                    cand_id = str(row[id_col]).strip()
+                    cand_name = str(row[name_col]).strip()
+                    if cand_id and cand_name and cand_id != 'nan' and cand_name != 'nan':
+                        candidate_id_to_name[cand_id] = cand_name
+                except Exception:
+                    continue
+            _log(f"[nycdem_fmt] Loaded {len(candidate_id_to_name)} candidate name mappings")
+            _log(f"[nycdem_fmt] Sample mappings: {dict(list(candidate_id_to_name.items())[:5])}", debug=True)
+        else:
+            _log("[nycdem_fmt] Could not identify ID/name columns in candidacy file")
+    except Exception as e:
+        _log(f"[nycdem_fmt] Error loading candidacy file: {e}")
+    return candidate_id_to_name
+
+
+def _normalized_name_map(candidate_id_to_name):
+    """Key candidate names by IDs normalized like ranking cell values."""
+    norm_map = {}
+    for k, v in (candidate_id_to_name or {}).items():
+        nk = _normalize_candidate_id(k)
+        if nk is not None:
+            norm_map[nk] = str(v)
+    return norm_map
+
+
+def _choice_number(col_name, contest_str):
+    """Sort key for ranking columns: the N in 'Choice N of M'."""
+    try:
+        if "Choice" in str(col_name):
+            return int(str(col_name).split("Choice")[1].split("of")[0].strip())
+        return int(str(col_name).replace(f"{contest_str}_Rank", ""))
+    except Exception:
+        return 999
+
+
+def _one_pass_eligible(contest_string, district):
+    """True when the one-pass reader gives the same result as reading per file.
+
+    That holds for contest strings with a party prefix whose district, if
+    any, is in the column headers rather than needing a row filter.
+    """
+    if _parse_contest_string(contest_string) is None:
+        return False
+    return district is None or bool(re.search(
+        r"council\s*member.*district\s*(\d+)", str(contest_string), flags=re.IGNORECASE))
+
+
+def _encode_rank_frame(df):
+    """Encode a dataframe's cells as small integers.
+
+    Returns (columns, codes, vocab, nrows).  codes is an int16 array with
+    one row per ballot; vocab[code] is the normalized cell value, and
+    code 0 is an empty cell.
+    """
+    vocab = [None]
+    index = {None: 0}
+    codes = np.zeros((len(df), len(df.columns)), dtype=np.int16)
+    for j, col in enumerate(df.columns):
+        col_codes, uniques = pd.factorize(df[col])
+        # The extra last slot maps factorize's -1 (empty cell) to code 0
+        lookup = np.zeros(len(uniques) + 1, dtype=np.int16)
+        for k, val in enumerate(uniques):
+            nv = _normalize_candidate_id(val)
+            if nv not in index:
+                index[nv] = len(vocab)
+                vocab.append(nv)
+            lookup[k] = index[nv]
+        codes[:, j] = lookup[col_codes]
+    if len(vocab) >= 2 ** 15:
+        raise ValueError("too many distinct ranking values to encode")
+    return list(df.columns), codes, vocab, len(df)
+
+
+def _read_rank_columns(zip_path, excel_file):
+    """Read and encode one CVR spreadsheet's Choice columns."""
+    with zipfile.ZipFile(zip_path, 'r') as zf, zf.open(excel_file) as f:
+        df = pd.read_excel(io.BytesIO(f.read()), engine="openpyxl",
+                           usecols=lambda c: " Choice " in str(c))
+    return _encode_rank_frame(df)
+
+
+def _nyc_workers():
+    """Worker processes for parsing: ABIFLIB_NYC_WORKERS, or fit free memory.
+
+    Parsing the largest 2025 spreadsheet peaks at about 500 MB.
+    """
+    env = os.environ.get("ABIFLIB_NYC_WORKERS")
+    if env:
+        return max(1, int(env))
+    try:
+        with open('/proc/meminfo') as f:
+            for line in f:
+                if line.startswith('MemAvailable:'):
+                    avail = int(line.split()[1]) * 1024
+                    return max(1, min(6, os.cpu_count() or 1, avail // (700 * 2 ** 20)))
+    except (OSError, ValueError):
+        pass
+    return 2
+
+
+def _parse_zip(zip_path):
+    """Parse every CVR spreadsheet in the zip once."""
+    with zipfile.ZipFile(zip_path, 'r') as zf:
+        excel_files = [f for f in zf.namelist() if f.endswith('.xlsx')]
+        candidate_id_to_name = _load_candidacy_map(zf, excel_files)
+    sheets = sorted(f for f in excel_files if 'candidacy' not in f.lower())
+    workers = min(_nyc_workers(), len(sheets) or 1)
+    _log(f"[nycdem_fmt] Parsing {len(sheets)} spreadsheets once, {workers} at a time")
+    if workers > 1:
+        with ProcessPoolExecutor(workers) as ex:
+            results = list(ex.map(_read_rank_columns, [zip_path] * len(sheets), sheets))
+    else:
+        results = [_read_rank_columns(zip_path, s) for s in sheets]
+    return {'candidates': candidate_id_to_name, 'sheets': list(zip(sheets, results))}
+
+
+def _load_zip(zip_path):
+    """Return the zip's candidacy map and the Choice columns of each spreadsheet.
+
+    The parse is kept in memory for the process and in a pickle under
+    .nyccache/ beside the zip, keyed by the zip's size and modification
+    time.  Set ABIFLIB_NYC_CACHE=0 to skip the disk cache.
+    """
+    st = os.stat(zip_path)
+    key = (os.path.abspath(zip_path), st.st_size, st.st_mtime_ns)
+    if key in _LOADED_ZIPS:
+        return _LOADED_ZIPS[key]
+    use_disk = os.environ.get("ABIFLIB_NYC_CACHE", "1").lower() not in {"0", "false", "no", "off"}
+    cache_dir = os.path.join(os.path.dirname(key[0]), ".nyccache")
+    cache_path = os.path.join(
+        cache_dir, f"{os.path.basename(zip_path)}-{st.st_size}-{st.st_mtime_ns}-v{_CACHE_VERSION}.pickle")
+    data = None
+    if use_disk and os.path.exists(cache_path):
+        _log(f"[nycdem_fmt] Using parsed CVR cache {cache_path}")
+        with open(cache_path, 'rb') as f:
+            data = pickle.load(f)
+    if data is None:
+        data = _parse_zip(zip_path)
+        if use_disk:
+            try:
+                os.makedirs(cache_dir, exist_ok=True)
+                tmp = f"{cache_path}.tmp{os.getpid()}"
+                with open(tmp, 'wb') as f:
+                    pickle.dump(data, f, protocol=pickle.HIGHEST_PROTOCOL)
+                os.replace(tmp, cache_path)
+            except OSError as e:
+                _log(f"[nycdem_fmt] Could not write CVR cache {cache_path}: {e}")
+    _LOADED_ZIPS.clear()
+    _LOADED_ZIPS[key] = data
+    return data
+
+
+def _count_sheet_patterns(columns, codes, vocab, contest_cols, contest_str,
+                          candidate_tokens, norm_map):
+    """Count rankings for one spreadsheet, as _process_dataframe() does.
+
+    Identical rows are grouped before they are interpreted, and groups
+    keep the order of their first ballot so ties sort as before.
+    Returns (patterns, valid_ballots).
+    """
+    contest_cols = sorted(contest_cols, key=lambda c: _choice_number(c, contest_str))
+    sub = codes[:, [columns.index(c) for c in contest_cols]]
+
+    present = [int(c) for c in np.unique(sub) if c != 0]
+    all_candidate_ids = {vocab[c] for c in present
+                         if vocab[c].strip().lower() not in _NON_CANDIDATE_VALUES}
+    id_to_token = {}
+    for cand_id in sorted(all_candidate_ids):
+        cand_name = norm_map.get(cand_id, cand_id)
+        if cand_name != cand_id:
+            token = _create_readable_token(cand_name, cand_id)
+        else:
+            token = f"CAND{cand_id}"
+            cand_name = f"Candidate {cand_id}"
+        id_to_token[cand_id] = token
+        candidate_tokens[token] = cand_name
+    code_token = {c: id_to_token[vocab[c]] for c in present if vocab[c] in id_to_token}
+
+    frame = pd.DataFrame(sub)
+    sizes = frame.groupby(list(frame.columns), sort=False).size()
+    patterns = {}
+    valid = 0
+    for key, count in sizes.items():
+        key = key if isinstance(key, tuple) else (key,)
+        pattern = tuple(code_token[c] for c in key if c in code_token)
+        if pattern:
+            patterns[pattern] = patterns.get(pattern, 0) + int(count)
+            valid += int(count)
+    return patterns, valid
+
+
+def _collect_zip_one_pass(zip_path, contest_string, candidate_tokens, all_ballot_patterns):
+    """Count a contest from the once-parsed zip.
+
+    Returns (valid, empty) ballot totals, or None if no spreadsheet has the
+    contest's ranking columns.
+    """
+    data = _load_zip(zip_path)
+    norm_map = _normalized_name_map(data['candidates'])
+    found = False
+    total_valid = total_empty = 0
+    for name, (columns, codes, vocab, nrows) in data['sheets']:
+        contest_cols = _match_contest_rank_columns(columns, contest_string)
+        if not contest_cols:
+            continue
+        found = True
+        patterns, valid = _count_sheet_patterns(
+            columns, codes, vocab, contest_cols, str(contest_string or ""),
+            candidate_tokens, norm_map)
+        for pattern, count in patterns.items():
+            all_ballot_patterns[pattern] = all_ballot_patterns.get(pattern, 0) + count
+        total_valid += valid
+        total_empty += nrows - valid
+        _log(f"[nycdem_fmt] {name}: {valid} valid ballots, {nrows - valid} empty ballots")
+    return (total_valid, total_empty) if found else None
+
+
 def _process_zip_file(zip_path, contestid=None, contest_string="Mayor", district=None):
     """Process a ZIP file containing multiple Excel CVR files."""
     _log(f"[nycdem_fmt] Processing ZIP file: {zip_path}")
@@ -310,52 +564,26 @@ def _process_zip_file(zip_path, contestid=None, contest_string="Mayor", district
         abifmodel['metadata']['contestid'] = contestid
 
     candidate_tokens = {}
-    candidate_id_to_name = {}  # Map candidate IDs to real names
     all_ballot_patterns = {}
     total_valid_ballots = 0
     total_empty_ballots = 0
+
+    if _one_pass_eligible(contest_string, district):
+        totals = _collect_zip_one_pass(zip_path, contest_string, candidate_tokens, all_ballot_patterns)
+        if totals is None:
+            _log(f"[nycdem_fmt] No files with {contest_string} data found!")
+            abifmodel['metadata']['ballotcount'] = 0
+            abifmodel['metadata']['emptyballotcount'] = 0
+            return abifmodel
+        total_valid_ballots, total_empty_ballots = totals
+        return _finish_zip_model(abifmodel, candidate_tokens, all_ballot_patterns,
+                                 total_valid_ballots, total_empty_ballots)
 
     with zipfile.ZipFile(zip_path, 'r') as zf:
         excel_files = [f for f in zf.namelist() if f.endswith('.xlsx')]
         _log(f"[nycdem_fmt] Found {len(excel_files)} Excel files in ZIP")
 
-        # First, load the candidacy mapping file
-        candidacy_files = [f for f in excel_files if 'candidacy' in f.lower() or 'CandidacyID_To_Name' in f]
-        if candidacy_files:
-            candidacy_file = candidacy_files[0]
-            _log(f"[nycdem_fmt] Loading candidacy mapping from: {candidacy_file}")
-            try:
-                with zf.open(candidacy_file) as f:
-                    candidacy_df = pd.read_excel(io.BytesIO(f.read()), engine="openpyxl")
-
-                _log(f"[nycdem_fmt] Candidacy file columns: {list(candidacy_df.columns)}", debug=True)
-
-                # Look for ID and name columns
-                id_col = None
-                name_col = None
-                for col in candidacy_df.columns:
-                    col_lower = str(col).lower()
-                    if ('id' in col_lower or 'candidacy' in col_lower) and id_col is None:
-                        id_col = col
-                    if ('name' in col_lower or 'candidate' in col_lower) and name_col is None:
-                        name_col = col
-
-                if id_col and name_col:
-                    _log(f"[nycdem_fmt] Using ID column '{id_col}' and name column '{name_col}'")
-                    for _, row in candidacy_df.iterrows():
-                        try:
-                            cand_id = str(row[id_col]).strip()
-                            cand_name = str(row[name_col]).strip()
-                            if cand_id and cand_name and cand_id != 'nan' and cand_name != 'nan':
-                                candidate_id_to_name[cand_id] = cand_name
-                        except Exception:
-                            continue
-                    _log(f"[nycdem_fmt] Loaded {len(candidate_id_to_name)} candidate name mappings")
-                    _log(f"[nycdem_fmt] Sample mappings: {dict(list(candidate_id_to_name.items())[:5])}", debug=True)
-                else:
-                    _log("[nycdem_fmt] Could not identify ID/name columns in candidacy file")
-            except Exception as e:
-                _log(f"[nycdem_fmt] Error loading candidacy file: {e}")
+        candidate_id_to_name = _load_candidacy_map(zf, excel_files)
 
         contest_files = []
         for excel_file in sorted(excel_files):
@@ -424,6 +652,13 @@ def _process_zip_file(zip_path, contestid=None, contest_string="Mayor", district
                 _log(f"[nycdem_fmt] Error processing {excel_file}: {e}")
                 continue
 
+    return _finish_zip_model(abifmodel, candidate_tokens, all_ballot_patterns,
+                             total_valid_ballots, total_empty_ballots)
+
+
+def _finish_zip_model(abifmodel, candidate_tokens, all_ballot_patterns,
+                      total_valid_ballots, total_empty_ballots):
+    """Fill in candidates, votelines and ballot counts for a ZIP conversion."""
     # Set up candidates in abifmodel
     for token, cand_name in candidate_tokens.items():
         abifmodel['candidates'][token] = cand_name

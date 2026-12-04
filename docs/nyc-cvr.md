@@ -50,7 +50,14 @@ Borough President jurisdictions are county names.
 
 ### Performance Characteristics
 
-- **Processing time**: ~5-30 minutes per contest (current implementation)
-- **Memory usage**: ~200MB peak per Excel file
-- **Bottleneck**: Redundant ZIP reads for each contest (O(N²) behavior)
-- **Optimization target**: Single-pass processing for all contests
+Contest strings with a party prefix (all of `nyc-elections-2025.fetchspec.json`)
+use a one-pass reader: each spreadsheet's Choice columns are parsed once
+per zip, encoded as small integers, and shared by every contest.
+
+- **Full 2025 run, cold**: about 4 minutes with 2 workers (it was 105 minutes
+  when each contest re-read the zip)
+- **Full 2025 run, cached**: about 2 seconds
+- **Parse cache**: `downloads/newyork/.nyccache/`, keyed by the zip's size and
+  modification time (about 110 MB). `ABIFLIB_NYC_CACHE=0` skips it.
+- **Workers**: sized from available memory, since the largest spreadsheet
+  peaks at about 500 MB while parsing. `ABIFLIB_NYC_WORKERS=N` overrides.

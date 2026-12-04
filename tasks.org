@@ -23,3 +23,20 @@
 ** TODO t0017 Test coverage
 *** TODO t0017.1 Create tests directory and add tests besides per-election smoketests
 *** TODO t0017.2 Move test_awt_routes.py to tests directory
+** DONE t0018 Convert the NYC CVR in one pass
+A full NYC 2025 run takes about 105 minutes because every contest re-parses
+the spreadsheets in the zip (about 330 MB of xlsx).  In abiflib/nycdem_fmt.py:
+- parse each spreadsheet once per zip, in parallel, keeping only the
+  Choice columns encoded as small integers
+- count identical rankings with groupby instead of df.iterrows()
+- cache the parsed columns next to the download
+The 38 regenerated files must stay byte-identical to bifhub's
+localabif/newyork/ (bifhub-planning-t0005).
+** TODO t0019 Treat NYC overvotes and ballot counts as NYC does
+- nycdem_fmt.py skips an overvote and counts the next ranking; NYC makes the
+  ballot inactive at an overvote.  For DEM Mayor, Cuomo is 1,146 below the
+  official round 1 and Stringer 3.8% above it.
+- ballotcount includes every spreadsheet row, so REP Comptroller reports
+  1,114,433 ballots, 1,083,893 of them empty.
+Check results against the official round-1 reports, e.g.
+https://www.vote.nyc/sites/default/files/pdf/election_results/2025/20250624Primary%20Election/rcv/026916_1.html
