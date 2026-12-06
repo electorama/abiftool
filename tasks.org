@@ -40,3 +40,22 @@ localabif/newyork/ (bifhub-planning-t0005).
   1,114,433 ballots, 1,083,893 of them empty.
 Check results against the official round-1 reports, e.g.
 https://www.vote.nyc/sites/default/files/pdf/election_results/2025/20250624Primary%20Election/rcv/026916_1.html
+** TODO t0020 Add --version and make versions match what is published
+abiftool.py has no --version.  pyproject.toml on main says 0.34.0rc1, but
+PyPI has 0.34.0rc2 (2025-09-28) and 0.34.0 (2025-09-30), and no commit
+ever set either version; the nearest commit to both uploads is a896478.
+The newest tag is v0.32.0; 0.33.0 (a303422) and 0.34.0rc1 (735f46d) are
+untagged.  There are no release branches.
+- add --version, reporting e.g. 0.35.0.dev0+g81d7907 from a git checkout
+  and the plain version from an installed release
+- confirm what 0.34.0 was built from (diff the PyPI sdist against
+  a896478) and tag past releases
+- set main's version past 0.34.0, and update docs/release-checklist.org
+Recommended schema (Claude, 2026-12-05):
+- releases are X.Y.Z or X.Y.ZrcN, set in pyproject.toml in a commit tagged
+  vX.Y.Z[rcN], and built from that tag with a clean tree
+- right after a release, main moves to the next version with .dev0, e.g.
+  0.35.0.dev0
+- --version from a git checkout appends +g<short hash>, and +g<hash>.dirty
+  for uncommitted changes; PyPI refuses such local versions, so they only
+  label unpublished builds
