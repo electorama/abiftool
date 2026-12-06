@@ -183,12 +183,13 @@ def slug_from_text(text: str) -> str:
 
 
 def resolve_abif_path(base_dir: str, abifloc: str) -> str:
+    """Join abifloc, a relative path, onto abifloc_subdir."""
+    parts = abifloc.split("/")
+    if abifloc.startswith("/") or ".." in parts:
+        raise ValueError(f"abifloc must be a relative path inside abifloc_subdir: {abifloc}")
     if not base_dir:
         return abifloc
-    base_dir = base_dir.rstrip("/")
-    if abifloc.startswith(base_dir + "/"):
-        return abifloc
-    return f"{base_dir}/{abifloc.lstrip('/')}"
+    return f"{base_dir.rstrip('/')}/{abifloc}"
 
 
 def make_awt_entry(

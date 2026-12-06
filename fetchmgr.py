@@ -161,7 +161,7 @@ def convert_nameq_tarball_to_abif_files(tarball_fn, archive_subfiles, abifsubdir
         consmodel = abiflib.consolidate_jabmod_voteline_objects(abifmodel)
         abifstr = abiflib.convert_jabmod_to_abif(consmodel)
 
-        abifpath = Path(file_to_fetch['abifloc'])
+        abifpath = Path(abifsubdir) / file_to_fetch['abifloc']
         abifpath.parent.mkdir(parents=True, exist_ok=True)
         abifpath.write_text(abifstr)
         sys.stderr.write(".")
