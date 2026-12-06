@@ -5,12 +5,21 @@ Checklist for every release
   * Note any API changes
   * Ensure every test has a unique ID associated with it
 * Versioning & Changelog
-  * Bump version in pyproject.toml (or setup.py)
+  * Version scheme (see abiflib/version.py):
+    * A release is X.Y.Z or X.Y.ZrcN.  Every published version, rc
+      included, gets a commit that sets it and a vX.Y.Z[rcN] tag on that
+      commit.  Never publish from uncommitted edits.
+    * Between releases, main carries the next version with .dev0
+      (e.g. 0.35.0.dev0).  "abiftool.py --version" adds +g<hash>, and
+      .dirty for uncommitted changes.
+  * Bump version in pyproject.toml (or setup.py), and commit it
   * Ensure MANIFEST.in has all necessary files
   * Update CHANGELOG.org to match pyproject version
   * Tag revision (example below):
     * git tag -a v0.31.0 -m "Release 0.31.0: FIXME-summary-FIXME"
     * git push --follow-tags
+  * Check that "git status" is clean and "./abiftool.py --version" prints
+    the plain release version
   * Build artifacts with `python -m build`
   * Check generated tarball for all critical files
   * Check generated egg-info, ensuring SOURCE.txt is complete
@@ -22,6 +31,7 @@ Checklist for every release
   * Verify package/version availability.
   * Upload with `twine check dist/*` and `twine upload dist/*`
   * Verify package uploaded correctly by installing with `pip install abiftool==0.3.0`
+* After publishing, set main to the next version with .dev0 and commit it
 * Write an announcement and publish in the following venues
   * Election-Methods mailing list (https://electorama.com/em)
   * Election-Software mailing list (https://electorama.com/es)

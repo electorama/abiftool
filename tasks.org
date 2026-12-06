@@ -40,7 +40,7 @@ localabif/newyork/ (bifhub-planning-t0005).
   1,114,433 ballots, 1,083,893 of them empty.
 Check results against the official round-1 reports, e.g.
 https://www.vote.nyc/sites/default/files/pdf/election_results/2025/20250624Primary%20Election/rcv/026916_1.html
-** TODO t0020 Add --version and make versions match what is published
+** DONE t0020 Add --version and make versions match what is published
 abiftool.py has no --version.  pyproject.toml on main says 0.34.0rc1, but
 PyPI has 0.34.0rc2 (2025-09-28) and 0.34.0 (2025-09-30), and no commit
 ever set either version; the nearest commit to both uploads is a896478.

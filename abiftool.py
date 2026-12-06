@@ -101,6 +101,20 @@ def get_keys_from_dict_list(dictlist):
     return retval
 
 
+class _VersionAction(argparse.Action):
+    """Print the version and exit, looking it up only when asked."""
+
+    def __init__(self, option_strings, dest=argparse.SUPPRESS,
+                 default=argparse.SUPPRESS, help=None):
+        super().__init__(option_strings, dest=dest, default=default,
+                         nargs=0, help=help)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        from abiflib.version import abiftool_version
+        print(f"abiftool {abiftool_version()}")
+        parser.exit()
+
+
 def _build_parser():
     parser = argparse.ArgumentParser(
         description='Convert between .abif and JSON formats',
@@ -108,6 +122,8 @@ def _build_parser():
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
 
+    parser.add_argument('--version', action=_VersionAction,
+                        help='Print the abiftool version and exit')
     parser.add_argument('--profile-output', metavar='PATH', help='Write cProfile output to this file')
     parser.add_argument('--analyze-zip', metavar='PATH', help='Analyze a NYC CVR ZIP (nycdems) and write a header report')
     parser.add_argument('--report-out', metavar='PATH', help='Path to write analysis report', default='docs/nyc-2025-cvr-columns.txt')

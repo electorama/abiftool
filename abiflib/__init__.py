@@ -16,6 +16,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 # Core functions and debugging tools
+from abiflib.version import abiftool_version
 from abiflib.abifregex import *
 from abiflib.devtools import *
 from abiflib.core import *
