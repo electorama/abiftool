@@ -9,9 +9,25 @@ import subprocess
 import sys
 
 
+SECTIONS = {
+    "errors": "Manifest errors",
+    "missing": "Missing references",
+    "ambiguous": "Ambiguous references",
+    "no-output": "Entries without ballot output",
+    "unreferenced": "Unreferenced ballots",
+    "suspect": "Suspect ABIF files",
+    "duplicates": "Possible duplicate ballot groups",
+}
+
+
 def register(subparsers):
     parser = subparsers.add_parser("analyze", help=__doc__)
     parser.add_argument("--bifhub-root", type=Path, help="Path to a bifhub checkout")
+    parser.add_argument("--verbose", action="store_true", help="List every item in each section")
+    parser.add_argument("--limit", type=int, default=5, metavar="N",
+                        help="Items to list per section without --verbose (default: 5)")
+    parser.add_argument("--section", action="append", choices=SECTIONS.keys(), metavar="NAME",
+                        help="Show only this section; repeatable. Names: " + ", ".join(SECTIONS))
     parser.set_defaults(func=run_analyze)
 
 
@@ -155,17 +171,11 @@ def run_analyze(args):
         entries = git(root, "ls-files", "-t", "-z", "--", "*.abif").split(b"\0")
         tracked = {os.fsdecode(entry[2:]) for entry in entries if entry}
         present = {os.fsdecode(entry[2:]) for entry in entries if entry and not entry.startswith(b"S ")}
-        sections = {
-            "Manifest errors": [],
-            "Missing references": [],
-            "Ambiguous references": [],
-            "Entries without ballot output": [],
-            "Unreferenced ballots": [],
-            "Suspect ABIF files": [],
-        }
+        sections = {title: [] for title in SECTIONS.values()}
         count, referenced = manifest_references(root, tracked, sections)
         sections["Unreferenced ballots"] = sorted(present - referenced)
         groups = inspect_ballots(root, sorted(present), sections)
+        sections["Possible duplicate ballot groups"] = [", ".join(g) for g in groups]
     except (OSError, ValueError, subprocess.CalledProcessError, ImportError) as exc:
         print(f"bifmgr.py analyze: {exc}", file=sys.stderr)
         return 1
@@ -173,11 +183,17 @@ def run_analyze(args):
     print(f"bifhub: {root}")
     print(f"Checked {len(present)} tracked ABIF files and {count} manifests "
           f"({len(tracked - present)} ABIF files outside the sparse checkout).")
-    for title, findings in sections.items():
+    shown = [SECTIONS[name] for name in args.section] if args.section else SECTIONS.values()
+    truncated = False
+    for title in shown:
+        findings = sections[title]
         print(f"\n{title} ({len(findings)})")
-        for finding in findings:
+        listed = findings if args.verbose else findings[:max(args.limit, 0)]
+        for finding in listed:
             print(f"  {finding}")
-    print(f"\nPossible duplicate ballot groups ({len(groups)})")
-    for paths in groups:
-        print("  " + ", ".join(paths))
+        if len(listed) < len(findings):
+            print(f"  ... {len(findings) - len(listed)} more")
+            truncated = True
+    if truncated:
+        print("\nUse --verbose to list everything.")
     return 0

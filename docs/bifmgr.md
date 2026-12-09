@@ -71,7 +71,7 @@ contains findings. Setup or command failures return a nonzero status.
 | `analyze` | a bifhub checkout | nothing | anyone; read-only checks |
 
 - **`convert` and `stage` are the same conversion with different targets.** `convert` writes under `localabif/`; `stage` writes under a bifhub checkout and also updates each manifest's batch record (generator version from `abiftool.py --version`, input checksums). `stage` writes every file, changed or not, and never commits: RobLa reviews `git diff` and commits.
-- **`analyze`** (bifhub-planning t0004) reports missing or ambiguous manifest references, unreferenced ballots, and suspect ABIF files, and leaves the checkout untouched. A later check could compare a fresh `convert` against bifhub to prove goal 2.
+- **`analyze`** (bifhub-planning t0004) reports missing or ambiguous manifest references, unreferenced ballots, suspect ABIF files, and possible duplicates, and leaves the checkout untouched. It lists the first 5 items per section; `--limit N`, `--section NAME` and `--verbose` change that (bifhub-planning t0011). A later check could compare a fresh `convert` against bifhub to prove goal 2.
 - **Choosing manifests:** each verb takes manifest paths, or a source directory such as `primary/vote.nyc`, so a user who only cares about one city works only with that source.
 - Recommendation (Claude): record the generator version in the manifest, not inside each `.abif` file, so a converter change that leaves a file's ballots alone does not change its bytes.
 
