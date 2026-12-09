@@ -1,5 +1,6 @@
 """Inspect manifest references and tracked ABIF files without changing them."""
 
+import argparse
 import collections
 import hashlib
 import json
@@ -20,14 +21,29 @@ SECTIONS = {
 }
 
 
+SLOW = ("suspect", "duplicates")
+
+
+def section_list(value):
+    names = [name.strip() for name in value.split(",") if name.strip()]
+    unknown = [name for name in names if name not in SECTIONS]
+    if unknown or not names:
+        raise argparse.ArgumentTypeError(
+            f"unknown section {', '.join(unknown) or value!r}; choose from {', '.join(SECTIONS)}")
+    return names
+
+
 def register(subparsers):
     parser = subparsers.add_parser("analyze", help=__doc__)
     parser.add_argument("--bifhub-root", type=Path, help="Path to a bifhub checkout")
     parser.add_argument("--verbose", action="store_true", help="List every item in each section")
     parser.add_argument("--limit", type=int, default=5, metavar="N",
                         help="Items to list per section without --verbose (default: 5)")
-    parser.add_argument("--section", action="append", choices=SECTIONS.keys(), metavar="NAME",
-                        help="Show only this section; repeatable. Names: " + ", ".join(SECTIONS))
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--all", action="store_true",
+                       help="Also parse every ballot file for the slow sections: " + ", ".join(SLOW))
+    which.add_argument("--section", type=section_list, metavar="NAMES",
+                       help="Comma-separated sections to analyze. Names: " + ", ".join(SECTIONS))
     parser.set_defaults(func=run_analyze)
 
 
@@ -174,8 +190,13 @@ def run_analyze(args):
         sections = {title: [] for title in SECTIONS.values()}
         count, referenced = manifest_references(root, tracked, sections)
         sections["Unreferenced ballots"] = sorted(present - referenced)
-        groups = inspect_ballots(root, sorted(present), sections)
-        sections["Possible duplicate ballot groups"] = [", ".join(g) for g in groups]
+        if args.section:
+            names = args.section
+        else:
+            names = [name for name in SECTIONS if args.all or name not in SLOW]
+        if any(name in SLOW for name in names):
+            groups = inspect_ballots(root, sorted(present), sections)
+            sections["Possible duplicate ballot groups"] = [", ".join(g) for g in groups]
     except (OSError, ValueError, subprocess.CalledProcessError, ImportError) as exc:
         print(f"bifmgr.py analyze: {exc}", file=sys.stderr)
         return 1
@@ -183,7 +204,7 @@ def run_analyze(args):
     print(f"bifhub: {root}")
     print(f"Checked {len(present)} tracked ABIF files and {count} manifests "
           f"({len(tracked - present)} ABIF files outside the sparse checkout).")
-    shown = [SECTIONS[name] for name in args.section] if args.section else SECTIONS.values()
+    shown = [SECTIONS[name] for name in names]
     truncated = False
     for title in shown:
         findings = sections[title]
@@ -196,4 +217,6 @@ def run_analyze(args):
             truncated = True
     if truncated:
         print("\nUse --verbose to list everything.")
+    if not args.all and not args.section:
+        print("Skipped the slow sections (" + ", ".join(SLOW) + "); use --all to include them.")
     return 0
