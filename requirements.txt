@@ -1,6 +1,7 @@
 beautifulsoup4
 graphviz
 idna
+PyYAML
 requests
 soupsieve
 texttable

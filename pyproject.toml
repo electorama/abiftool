@@ -13,6 +13,7 @@ dependencies = [
     "graphviz",
     "openpyxl",
     "pandas",
+    "PyYAML",
     "requests",
     "Texttable"
 ]

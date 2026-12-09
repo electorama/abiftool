@@ -47,6 +47,22 @@ Recommendation (Claude): keep each manifest inside the source directory it descr
 
 ## Verbs
 
+Run the read-only analyzer from the abiftool checkout:
+
+```sh
+python3 util/bifmgr.py analyze --bifhub-root ~/src/bifhub
+```
+
+From inside bifhub, the command can infer the checkout from the current Git root.
+The report uses the working tree for manifests and ballot contents and Git's
+index for the list of ballot files. It distinguishes source-only entries from
+missing references, and checks for legacy checkout-relative path matches
+alongside the current `abifloc_subdir` rule. Files outside a sparse checkout
+are counted separately. Duplicate-ballot groups are review leads.
+
+The command exits successfully when it produces a report, even if the report
+contains findings. Setup or command failures return a nonzero status.
+
 | Verb | Reads | Writes | User |
 | --- | --- | --- | --- |
 | `download` | manifests | `downloads/` | anyone; uses the network |

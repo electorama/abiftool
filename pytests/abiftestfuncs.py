@@ -137,9 +137,8 @@ def missing_libraries(requirements_file=get_requirements_txt()):
     with open(requirements_file, 'r') as f:
         for line in f:
             module = line.strip().split('==')[0]  # Remove version specifier
-            # Kludge for beautifulsoup4 name mismatch
-            if module == "beautifulsoup4":
-                module = "bs4"
+            # Map distribution names that differ from their import names.
+            module = {"beautifulsoup4": "bs4", "PyYAML": "yaml"}.get(module, module)
             if module and not module.startswith('#') and not has_lib(module):
                 not_installed.append(module)
     return not_installed
